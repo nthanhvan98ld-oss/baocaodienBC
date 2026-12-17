@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo cáo Tiêu thụ Điện – Nhà máy BC | Hữu Hồng HHM-38GT</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-badge" aria-hidden="true">⚡</div>
+        <div>
+          <h1>Báo cáo Tiêu thụ Điện – Nhà máy BC</h1>
+          <p class="subtitle">
+            Công tơ 3 pha nhiều biểu giá <strong>Hữu Hồng HHM-38GT</strong> · No. <code>20407511</code> · KCN Bình Chiểu
+          </p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="btnLoadSample" class="btn btn-secondary" title="Nạp dữ liệu mẫu từ 4 ảnh công tơ thực tế ngày 14/12/2026">
+          📷 Nạp dữ liệu mẫu (14/12/2026)
+        </button>
+        <button type="button" id="btnSavePeriod" class="btn btn-secondary" title="Lưu kỳ hiện tại làm kỳ trước cho lần chốt tiếp theo">
+          💾 Chốt &amp; Lưu kỳ này
+        </button>
+        <button type="button" id="btnResetAll" class="btn btn-ghost" title="Đặt lại dữ liệu nhập">
+          ↺ Đặt lại
+        </button>
+      </div>
+    </header>
+
+    <!-- Configuration Bar -->
+    <section class="config-bar card" aria-label="Cấu hình kỳ báo cáo và Hệ số nhân">
+      <div class="config-grid">
+        <div class="field-group">
+          <label for="recordDate">Ngày ghi nhận</label>
+          <input type="date" id="recordDate" value="2026-12-14" />
+        </div>
+
+        <div class="field-group">
+          <label for="periodLabel">Kỳ báo cáo</label>
+          <input type="text" id="periodLabel" value="Kỳ 12/2026 (14/12/2026)" placeholder="VD: Tháng 12/2026" />
+        </div>
+
+        <div class="field-group">
+          <label for="prevPeriodLabel">Kỳ đối chiếu trước</label>
+          <input type="text" id="prevPeriodLabel" value="Kỳ 11/2026 (14/11/2026)" placeholder="VD: Tháng 11/2026" />
+        </div>
+
+        <div class="field-group hsn-group">
+          <label for="hsnInput">
+            Hệ số nhân (HSN)
+            <span class="hint-inline">CT 30/5A (×6) · PT 22/√3kV / 100/√3V (×220)</span>
+          </label>
+          <div class="hsn-controls">
+            <div class="preset-pills" role="group" aria-label="Chọn nhanh HSN">
+              <button type="button" class="pill-btn" data-hsn="1">HSN = 1</button>
+              <button type="button" class="pill-btn active" data-hsn="1320">HSN = 1320 (6×220)</button>
+            </div>
+            <input type="number" id="hsnInput" min="0.001" step="any" value="1320" aria-label="Giá trị Hệ số nhân tùy chỉnh" />
+          </div>
+        </div>
+
+        <div class="field-group ocr-settings-group">
+          <label for="geminiKeyInput">
+            OCR AI nâng cao (Tùy chọn)
+            <span class="hint-inline">Để trống nếu dùng trích xuất nội bộ + kiểm tra ảnh LCD</span>
+          </label>
+          <div class="ocr-key-row">
+            <input type="password" id="geminiKeyInput" placeholder="Gemini API Key (tùy chọn, lưu tại trình duyệt)" autocomplete="off" />
+            <button type="button" id="btnToggleKey" class="btn btn-ghost btn-sm" title="Hiện/Ẩn API Key">👁</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Summary Strip -->
+    <section class="kpi-grid" aria-label="Tổng quan nhanh">
+      <article class="kpi-card" id="kpiTotalCard">
+        <div class="kpi-label">Tổng sản lượng kỳ này (1.8.0)</div>
+        <div class="kpi-value" id="kpiTotalKwh">-- kWh</div>
+        <div class="kpi-meta" id="kpiTotalDelta">Biến động: --</div>
+      </article>
+
+      <article class="kpi-card" id="kpiPeakCard">
+        <div class="kpi-label">Giờ cao điểm kỳ này (1.8.2)</div>
+        <div class="kpi-value" id="kpiPeakKwh">-- kWh</div>
+        <div class="kpi-meta" id="kpiPeakDelta">Biến động: --</div>
+      </article>
+
+      <article class="kpi-card" id="kpiCrossCard">
+        <div class="kpi-label">Kiểm tra chéo chỉ số mới (T1+T2+T3 vs 1.8.0)</div>
+        <div class="kpi-value" id="kpiCrossDiff">--%</div>
+        <div class="kpi-meta" id="kpiCrossStatus">Chờ nhập đủ 4 mã OBIS</div>
+      </article>
+
+      <article class="kpi-card" id="kpiAlertCard">
+        <div class="kpi-label">Trạng thái cảnh báo tổng hợp</div>
+        <div class="kpi-value" id="kpiAlertTitle">--</div>
+        <div class="kpi-meta" id="kpiAlertDetail">Ngưỡng: Lệch OBIS &gt; 1% | Biến động 1.8.0 hoặc 1.8.2 &gt; ±10%</div>
+      </article>
+    </section>
+
+    <!-- Alert Banners (Dynamic) -->
+    <div id="alertBanners" class="alert-stack" aria-live="polite"></div>
+
+    <!-- Section 1: Meter Readings & Photo Upload -->
+    <section class="card section-block" aria-labelledby="secInputTitle">
+      <div class="section-header">
+        <div>
+          <h2 id="secInputTitle">1. Nhập chỉ số công tơ &amp; Trích xuất ảnh (4 mã OBIS)</h2>
+          <p class="section-desc">
+            Tải cùng lúc tối đa 4 ảnh chụp mặt công tơ Hữu Hồng HHM-38GT (hoặc tải vào từng ô). Hệ thống tự khoanh vùng màn hình LCD xanh, nhận dạng số tham chiếu và cho phép xác nhận/nhập tay.
+          </p>
+        </div>
+        <div class="upload-bulk-wrap">
+          <button type="button" id="btnOpenReview" class="btn btn-secondary">
+            🧑‍🔧 Mở bảng Human Review
+          </button>
+          <label for="bulkPhotoInput" class="btn btn-primary upload-btn">
+            📤 Tải 4 ảnh công tơ lên
+          </label>
+          <input type="file" id="bulkPhotoInput" accept="image/*" multiple hidden />
+        </div>
+      </div>
+
+      <!-- Dropzone -->
+      <div id="bulkDropzone" class="dropzone" tabindex="0" role="button" aria-label="Kéo thả 4 ảnh công tơ vào đây hoặc nhấn để chọn file">
+        <span class="dropzone-icon">🖼️</span>
+        <span>Kéo thả 4 ảnh chụp công tơ vào đây (1.8.0, 1.8.1, 1.8.2, 1.8.3) hoặc nhấn nút <strong>Tải 4 ảnh công tơ lên</strong></span>
+      </div>
+
+      <!-- 4 OBIS Input Cards -->
+      <div class="obis-cards-grid" id="obisCardsContainer">
+        <!-- Populated cleanly via JS or static semantic markup -->
+      </div>
+    </section>
+
+    <!-- Section 1B: Human Review (Pre-calculation Verification) -->
+    <section class="card section-block review-panel" id="humanReviewSection" hidden aria-labelledby="secReviewTitle">
+      <div class="section-header">
+        <div>
+          <h2 id="secReviewTitle">
+            1B. Human Review – Kỹ sư điện kiểm tra &amp; xác nhận trước khi tính toán
+            <span class="badge badge-warn" id="reviewStatusBadge">⏳ Chờ xác nhận</span>
+          </h2>
+          <p class="section-desc">
+            Đối chiếu trực tiếp số vừa trích xuất với ảnh công tơ gốc / màn hình LCD. Sửa tay nếu cần, kiểm tra chéo ≤ 1%, sau đó bấm <strong>"Xác nhận &amp; Tính toán"</strong> để cập nhật bảng, biểu đồ và cảnh báo.
+          </p>
+        </div>
+        <div class="review-actions">
+          <button type="button" id="btnCancelReview" class="btn btn-ghost">Hủy bản nháp</button>
+          <button type="button" id="btnConfirmReview" class="btn btn-primary">✅ Xác nhận &amp; Tính toán</button>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="data-table review-table">
+          <thead>
+            <tr>
+              <th>Mã OBIS</th>
+              <th>Khung giờ</th>
+              <th>Ảnh LCD / Ảnh gốc</th>
+              <th>Chỉ số đọc được (Sửa tay)</th>
+              <th>Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody id="reviewTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="review-crosscheck-box" id="reviewCrossCheckBox">
+        <span class="cc-title">Kiểm tra chéo bản nháp (1.8.1 + 1.8.2 + 1.8.3 vs 1.8.0):</span>
+        <span id="reviewCrossCheckText" class="cc-formula">--</span>
+      </div>
+    </section>
+
+    <!-- Section 2: Calculation & Comparison Table -->
+    <section class="card section-block" aria-labelledby="secTableTitle">
+      <div class="section-header">
+        <div>
+          <h2 id="secTableTitle">2. Bảng tính sản lượng &amp; So sánh với kỳ trước</h2>
+          <p class="section-desc">
+            Công thức: <code>Sản lượng = (Chỉ số mới − Chỉ số cũ) × HSN</code> · Gắn cờ đỏ nếu biến động <strong>1.8.0</strong> hoặc <strong>1.8.2</strong> vượt <strong>±10%</strong>.
+          </p>
+        </div>
+        <div class="table-legend">
+          <span class="badge badge-ok">Đạt chuẩn</span>
+          <span class="badge badge-danger">Cảnh báo đỏ (&gt; ±10% / Lệch &gt; 1%)</span>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="data-table" id="comparisonTable">
+          <thead>
+            <tr>
+              <th>Mã OBIS</th>
+              <th>Biểu giá</th>
+              <th class="num">Chỉ số cũ</th>
+              <th class="num">Chỉ số mới</th>
+              <th class="num">Chênh lệch mặt số</th>
+              <th class="num">Sản lượng kỳ này (kWh)</th>
+              <th class="num">Sản lượng kỳ trước (kWh)</th>
+              <th class="num">Biến động (%)</th>
+              <th>Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody id="comparisonTableBody"></tbody>
+        </table>
+      </div>
+
+      <!-- Cross-check Detail Bar -->
+      <div class="crosscheck-bar" id="crosscheckBar">
+        <div class="crosscheck-col">
+          <span class="cc-title">Kiểm tra chéo Chỉ số mới:</span>
+          <span id="ccNewFormula" class="cc-formula">--</span>
+        </div>
+        <div class="crosscheck-col">
+          <span class="cc-title">Kiểm tra chéo Chỉ số cũ:</span>
+          <span id="ccOldFormula" class="cc-formula">--</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Charts (Donut + Bar) -->
+    <section class="charts-grid" aria-label="Biểu đồ phân tích tỷ trọng và so sánh">
+      <article class="card section-block">
+        <div class="section-header compact">
+          <div>
+            <h2>3A. Tỷ trọng tiêu thụ theo khung giờ (kỳ này)</h2>
+            <p class="section-desc">Phân bổ kWh giữa Giờ bình thường (1.8.1), Cao điểm (1.8.2), Thấp điểm (1.8.3).</p>
+          </div>
+        </div>
+        <div class="chart-wrap donut-layout">
+          <div id="donutChartContainer" class="svg-chart-box"></div>
+          <div id="donutLegend" class="donut-legend"></div>
+        </div>
+      </article>
+
+      <article class="card section-block">
+        <div class="section-header compact">
+          <div>
+            <h2>3B. So sánh sản lượng Kỳ này vs Kỳ trước (kWh)</h2>
+            <p class="section-desc">Cột màu đỏ đánh dấu hạng mục 1.8.0 hoặc 1.8.2 có biến động vượt ±10%.</p>
+          </div>
+        </div>
+        <div id="barChartContainer" class="svg-chart-box bar-chart-box"></div>
+      </article>
+    </section>
+
+    <!-- Section 4: Quick Report Export -->
+    <section class="card section-block" aria-labelledby="secReportTitle">
+      <div class="section-header">
+        <div>
+          <h2 id="secReportTitle">4. Xuất báo cáo nhanh gửi Trưởng phòng Kỹ thuật</h2>
+          <p class="section-desc">Tự động tổng hợp số liệu, tỷ trọng biểu giá và các cảnh báo bất thường (nếu có).</p>
+        </div>
+        <div class="report-actions">
+          <button type="button" id="btnExportCsv" class="btn btn-secondary">
+            📊 Xuất Excel/CSV
+          </button>
+          <button type="button" id="btnCopyReport" class="btn btn-primary">
+            📋 Copy báo cáo nhanh
+          </button>
+        </div>
+      </div>
+
+      <textarea id="reportPreview" class="report-textarea" rows="13" readonly aria-label="Nội dung báo cáo tóm tắt"></textarea>
+    </section>
+
+    <!-- Section 5: Saved Period History -->
+    <section class="card section-block" aria-labelledby="secHistoryTitle">
+      <div class="section-header compact">
+        <div>
+          <h2 id="secHistoryTitle">5. Lịch sử các kỳ đã lưu trên trình duyệt</h2>
+          <p class="section-desc">Lưu cục bộ trên trình duyệt (localStorage). Bấm "Nạp làm kỳ trước" để đối chiếu cho kỳ mới.</p>
+        </div>
+        <button type="button" id="btnClearHistory" class="btn btn-ghost btn-sm">Xóa lịch sử</button>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </section>
+  </div>
+
+  <!-- LCD Zoom Modal -->
+  <div id="lcdModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="lcdModalTitle">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong id="lcdModalTitle">Phóng to màn hình LCD công tơ</strong>
+        <button type="button" id="btnCloseModal" class="btn btn-ghost btn-sm" aria-label="Đóng">✕ Đóng</button>
+      </div>
+      <div class="modal-body">
+        <img id="lcdModalImg" src="" alt="Ảnh LCD phóng to" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
