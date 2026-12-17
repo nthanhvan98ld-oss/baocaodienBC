@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const STORAGE_KEY_STATE = "bc_hhm38gt_state_v1";
+  const STORAGE_KEY_STATE = "bc_hhm38gt_state_v2";
   const STORAGE_KEY_HISTORY = "bc_hhm38gt_history_v1";
   const STORAGE_KEY_GEMINI = "bc_hhm38gt_gemini_key_v1";
 
@@ -42,42 +42,50 @@
 
   // Dữ liệu mẫu thực tế từ 4 ảnh công tơ Hữu Hồng HHM-38GT No.20407511 (14/12/2026)
   const SAMPLE_STATE = {
-    recordDate: "2026-12-14",
+    recordDateTime: "2026-12-14T22:42:12",
     periodLabel: "Kỳ 12/2026 (14/12/2026)",
     prevPeriodLabel: "Kỳ 11/2026 (14/11/2026)",
     hsn: 1320,
     readings: {
-      "1.8.0": { oldVal: "7980.10", newVal: "8361.81", prevKwh: "480000" },
-      "1.8.1": { oldVal: "5170.00", newVal: "5414.25", prevKwh: "315000" },
-      "1.8.2": { oldVal: "2165.00", newVal: "2280.41", prevKwh: "132000" },
-      "1.8.3": { oldVal: "645.00", newVal: "667.00", prevKwh: "33000" },
+      "1.8.0": { oldVal: "835800", newVal: "836181", prevKwh: "480000", capturedAt: "2026-12-14T22:42:12" },
+      "1.8.1": { oldVal: "541181", newVal: "541425", prevKwh: "315000", capturedAt: "2026-12-14T22:42:16" },
+      "1.8.2": { oldVal: "227926", newVal: "228041", prevKwh: "132000", capturedAt: "2026-12-14T22:42:21" },
+      "1.8.3": { oldVal: "66678", newVal: "66700", prevKwh: "33000", capturedAt: "2026-12-14T22:42:26" },
     },
   };
 
+  function getLocalNowIso() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  }
+
   function createEmptyState() {
     return {
-      recordDate: new Date().toISOString().slice(0, 10),
+      recordDateTime: getLocalNowIso(),
       periodLabel: "Kỳ hiện tại",
       prevPeriodLabel: "Kỳ trước",
       hsn: 1320,
       readings: {
-        "1.8.0": { oldVal: "", newVal: "", prevKwh: "" },
-        "1.8.1": { oldVal: "", newVal: "", prevKwh: "" },
-        "1.8.2": { oldVal: "", newVal: "", prevKwh: "" },
-        "1.8.3": { oldVal: "", newVal: "", prevKwh: "" },
+        "1.8.0": { oldVal: "", newVal: "", prevKwh: "", capturedAt: "" },
+        "1.8.1": { oldVal: "", newVal: "", prevKwh: "", capturedAt: "" },
+        "1.8.2": { oldVal: "", newVal: "", prevKwh: "", capturedAt: "" },
+        "1.8.3": { oldVal: "", newVal: "", prevKwh: "", capturedAt: "" },
       },
     };
   }
 
   let state = loadState();
-  if (!state.recordDate) state.recordDate = "2026-12-14";
+  if (!state.recordDateTime) {
+    state.recordDateTime = state.recordDate ? `${state.recordDate}T00:00:00` : "2026-12-14T22:42:12";
+  }
 
   // Runtime photo/OCR metadata (not persisted as base64 to avoid localStorage quota issues)
   const photoMeta = {
-    "1.8.0": { previewUrl: "", originalUrl: "", statusText: "Chưa tải ảnh", statusType: "neutral", fileName: "" },
-    "1.8.1": { previewUrl: "", originalUrl: "", statusText: "Chưa tải ảnh", statusType: "neutral", fileName: "" },
-    "1.8.2": { previewUrl: "", originalUrl: "", statusText: "Chưa tải ảnh", statusType: "neutral", fileName: "" },
-    "1.8.3": { previewUrl: "", originalUrl: "", statusText: "Chưa tải ảnh", statusType: "neutral", fileName: "" },
+    "1.8.0": { previewUrl: "", originalUrl: "", tsPreviewUrl: "", statusText: "Chưa tải ảnh", statusType: "neutral", fileName: "" },
+    "1.8.1": { previewUrl: "", originalUrl: "", tsPreviewUrl: "", statusText: "Chưa tải ảnh", statusType: "neutral", fileName: "" },
+    "1.8.2": { previewUrl: "", originalUrl: "", tsPreviewUrl: "", statusText: "Chưa tải ảnh", statusType: "neutral", fileName: "" },
+    "1.8.3": { previewUrl: "", originalUrl: "", tsPreviewUrl: "", statusText: "Chưa tải ảnh", statusType: "neutral", fileName: "" },
   };
 
   // Human Review draft state (must be confirmed before recalculating dashboard)
@@ -86,16 +94,16 @@
     confirmed: false,
     confirmedAt: "",
     drafts: {
-      "1.8.0": { val: "", statusText: "Chưa trích xuất", statusType: "neutral" },
-      "1.8.1": { val: "", statusText: "Chưa trích xuất", statusType: "neutral" },
-      "1.8.2": { val: "", statusText: "Chưa trích xuất", statusType: "neutral" },
-      "1.8.3": { val: "", statusText: "Chưa trích xuất", statusType: "neutral" },
+      "1.8.0": { val: "", capturedAt: "", statusText: "Chưa trích xuất", statusType: "neutral" },
+      "1.8.1": { val: "", capturedAt: "", statusText: "Chưa trích xuất", statusType: "neutral" },
+      "1.8.2": { val: "", capturedAt: "", statusText: "Chưa trích xuất", statusType: "neutral" },
+      "1.8.3": { val: "", capturedAt: "", statusText: "Chưa trích xuất", statusType: "neutral" },
     },
   };
 
   // DOM References
   const el = {
-    recordDate: document.getElementById("recordDate"),
+    recordDateTime: document.getElementById("recordDateTime"),
     periodLabel: document.getElementById("periodLabel"),
     prevPeriodLabel: document.getElementById("prevPeriodLabel"),
     hsnInput: document.getElementById("hsnInput"),
@@ -155,11 +163,12 @@
     return Number.isFinite(num) ? num : null;
   }
 
-  function fmtNum(num, decimals = 2) {
+  function fmtNum(num, maxDecimals = 2) {
     if (num === null || num === undefined || !Number.isFinite(num)) return "--";
+    const isInt = Math.abs(num - Math.round(num)) < 0.005;
     return num.toLocaleString("vi-VN", {
-      minimumFractionDigits: decimals,
-      maximumFractionDigits: decimals,
+      minimumFractionDigits: isInt ? 0 : Math.min(2, maxDecimals),
+      maximumFractionDigits: maxDecimals,
     });
   }
 
@@ -630,10 +639,9 @@
       detectedObis = `1.8.${mObis[1]}`;
     }
 
-    // Main digits area (exclude bottom ▼ arrows and right-hand kWh text)
-    const rawDigits = extractSevenSegLine(binary, w, h, 0.22, 0.80, 0.36, 0.79, true)
-      .replace(/^\.+|\.+$/g, "")
-      .replace(/\.{2,}/g, ".");
+    // Main digits area (integers only; exclude bottom ▼ triangle indicators S4/S5/S7/S8 and right-hand kWh text)
+    const rawDigits = extractSevenSegLine(binary, w, h, 0.22, 0.80, 0.36, 0.74, false)
+      .replace(/\D/g, "");
     const cleanedNum = parseNum(rawDigits);
 
     return {
@@ -642,11 +650,49 @@
     };
   }
 
-  async function callGeminiVisionOcr(cropDataUrl, apiKey) {
-    const base64 = cropDataUrl.split(",")[1];
+  function parseTimestampToIso(tsStr) {
+    if (!tsStr) return "";
+    const s = String(tsStr).trim();
+    // DD/MM/YYYY HH:MM(:SS)
+    let m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    if (m) {
+      const [, dd, mm, yyyy, hh, min, sec = "00"] = m;
+      return `${yyyy}-${mm.padStart(2, "0")}-${dd.padStart(2, "0")}T${hh.padStart(2, "0")}:${min}:${sec.padStart(2, "0")}`;
+    }
+    // YYYY:MM:DD HH:MM:SS (EXIF) or YYYY-MM-DD HH:MM:SS
+    m = s.match(/^(\d{4})[:\-](\d{1,2})[:\-](\d{1,2})[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+    if (m) {
+      const [, yyyy, mm, dd, hh, min, sec = "00"] = m;
+      return `${yyyy}-${mm.padStart(2, "0")}-${dd.padStart(2, "0")}T${hh.padStart(2, "0")}:${min}:${sec.padStart(2, "0")}`;
+    }
+    return "";
+  }
+
+  async function extractExifDateTimeIso(file) {
+    try {
+      const buf = await file.slice(0, 65536).arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      let ascii = "";
+      for (let i = 0; i < bytes.length; i++) {
+        const c = bytes[i];
+        ascii += c >= 32 && c <= 126 ? String.fromCharCode(c) : " ";
+      }
+      if (!ascii.includes("Exif")) return "";
+      const matches = ascii.match(/20\d{2}:\d{2}:\d{2}\s\d{2}:\d{2}:\d{2}/g);
+      if (matches && matches.length > 0) {
+        return parseTimestampToIso(matches[0]);
+      }
+    } catch {
+      // ignore EXIF parse failure
+    }
+    return "";
+  }
+
+  async function callGeminiVisionOcr(fullDataUrl, apiKey) {
+    const base64 = fullDataUrl.split(",")[1];
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
     const prompt =
-      'Đọc màn hình LCD công tơ điện Hữu Hồng HHM-38GT trong ảnh này. Trả về đúng JSON thuần (không markdown): {"obis":"1.8.0"|"1.8.1"|"1.8.2"|"1.8.3"|null, "value":"số kWh chính xác kể cả dấu thập phân ví dụ 8361.81 hoặc null"}. Chú ý dấu chấm thập phân giữa các chữ số kWh.';
+      'Đọc ảnh công tơ điện Hữu Hồng HHM-38GT này. Trả về đúng JSON thuần (không markdown): {"obis":"1.8.0"|"1.8.1"|"1.8.2"|"1.8.3"|null, "value":"chuỗi số nguyên kWh trên màn hình ví dụ 836181 hoặc 66700 (hoặc null)", "timestamp":"ngày giờ chụp in trên góc ảnh định dạng DD/MM/YYYY HH:MM:SS hoặc null"}. Lưu ý quan trọng: chỉ số kWh trên mặt công tơ này là SỐ NGUYÊN (ví dụ 836181, 541425, 228041, 66700), KHÔNG nhầm 3 ký hiệu tam giác ▼ phía dưới các chữ số (chỉ thị S4..S8) thành dấu phẩy/dấu chấm thập phân.';
 
     const resp = await fetch(url, {
       method: "POST",
@@ -689,7 +735,10 @@
   }
 
   async function analyzeMeterPhoto(file) {
-    const { img, dataUrl } = await loadImageFromFile(file);
+    const [{ img, dataUrl }, exifIso] = await Promise.all([
+      loadImageFromFile(file),
+      extractExifDateTimeIso(file),
+    ]);
     const maxDim = 1100;
     const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
     const w = Math.max(1, Math.round(img.width * scale));
@@ -717,16 +766,43 @@
       localRes = runLocalLcdExtractor(lcdCanvas);
     }
 
+    // Crop bottom-right camera timestamp watermark strip for easy Human Review
+    let tsPreviewUrl = "";
+    if (w >= 200 && h >= 200) {
+      const tx = Math.floor(w * 0.50);
+      const ty = Math.floor(h * 0.72);
+      const tw = Math.max(40, w - tx - Math.floor(w * 0.02));
+      const th = Math.max(24, Math.floor(h * 0.14));
+      const tsCanvas = document.createElement("canvas");
+      tsCanvas.width = tw;
+      tsCanvas.height = th;
+      tsCanvas.getContext("2d").drawImage(workCanvas, tx, ty, tw, th, 0, 0, tw, th);
+      tsPreviewUrl = tsCanvas.toDataURL("image/jpeg", 0.9);
+    }
+
+    const fileMtimeIso = file.lastModified
+      ? (() => {
+          const d = new Date(file.lastModified);
+          const pad = (n) => String(n).padStart(2, "0");
+          return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+        })()
+      : "";
+
     const geminiKey = (el.geminiKeyInput.value || "").trim();
     if (geminiKey) {
       try {
-        const aiRes = await callGeminiVisionOcr(lcdPreviewUrl, geminiKey);
-        if (aiRes && (aiRes.obis || aiRes.value)) {
+        const resizedFullUrl = workCanvas.toDataURL("image/jpeg", 0.9);
+        const aiRes = await callGeminiVisionOcr(resizedFullUrl, geminiKey);
+        if (aiRes && (aiRes.obis || aiRes.value || aiRes.timestamp)) {
+          const aiTs = parseTimestampToIso(aiRes.timestamp);
           return {
             lcdPreviewUrl,
             originalUrl: dataUrl,
+            tsPreviewUrl,
             detectedObis: aiRes.obis || localRes.detectedObis,
             reading: aiRes.value ? String(aiRes.value) : localRes.reading,
+            capturedAt: aiTs || exifIso || fileMtimeIso,
+            tsSource: aiTs ? "ai" : exifIso ? "exif" : "file",
             source: "ai",
           };
         }
@@ -738,8 +814,11 @@
     return {
       lcdPreviewUrl,
       originalUrl: dataUrl,
+      tsPreviewUrl,
       detectedObis: localRes.detectedObis,
       reading: localRes.reading,
+      capturedAt: exifIso || fileMtimeIso,
+      tsSource: exifIso ? "exif" : "file",
       source: "local",
     };
   }
@@ -748,6 +827,9 @@
     for (const meta of OBIS_META) {
       if (reviewState.drafts[meta.code].val === "") {
         reviewState.drafts[meta.code].val = state.readings[meta.code].newVal || "";
+      }
+      if (reviewState.drafts[meta.code].capturedAt === "") {
+        reviewState.drafts[meta.code].capturedAt = state.readings[meta.code].capturedAt || state.recordDateTime || "";
       }
     }
   }
@@ -824,7 +906,12 @@
   function applyPhotoResultToDraft(code, fileName, res) {
     photoMeta[code].previewUrl = res.lcdPreviewUrl;
     photoMeta[code].originalUrl = res.originalUrl || res.lcdPreviewUrl;
+    photoMeta[code].tsPreviewUrl = res.tsPreviewUrl || "";
     photoMeta[code].fileName = fileName;
+
+    if (res.capturedAt) {
+      reviewState.drafts[code].capturedAt = res.capturedAt;
+    }
 
     const cleanReading = res.reading
       ? String(res.reading).replace(/^\.+|\.+$/g, "").replace(/\.{2,}/g, ".").trim()
@@ -905,8 +992,15 @@
             ${
               pm.previewUrl
                 ? `<div class="review-thumb-wrap">
-                    <img src="${pm.previewUrl}" class="review-thumb review-zoom-lcd" data-obis="${meta.code}" title="Nhấn phóng to LCD" alt="LCD ${meta.code}" />
-                    <button type="button" class="btn btn-secondary btn-sm review-zoom-orig" data-obis="${meta.code}">🔍 Ảnh gốc</button>
+                    <div class="review-thumb-row">
+                      <img src="${pm.previewUrl}" class="review-thumb review-zoom-lcd" data-obis="${meta.code}" title="Nhấn phóng to LCD" alt="LCD ${meta.code}" />
+                      <button type="button" class="btn btn-secondary btn-sm review-zoom-orig" data-obis="${meta.code}">🔍 Ảnh gốc</button>
+                    </div>
+                    ${
+                      pm.tsPreviewUrl
+                        ? `<img src="${pm.tsPreviewUrl}" class="review-ts-thumb review-zoom-orig" data-obis="${meta.code}" title="Góc ngày giờ trên ảnh (nhấn xem ảnh gốc)" alt="Ngày giờ ${meta.code}" />`
+                        : ""
+                    }
                   </div>`
                 : `<span class="hint-inline">Chưa có ảnh</span>`
             }
@@ -919,6 +1013,16 @@
               data-obis="${meta.code}"
               value="${escapeHtml(dr.val)}"
               placeholder="Nhập chỉ số ${meta.code}"
+            />
+          </td>
+          <td>
+            <input
+              type="datetime-local"
+              step="1"
+              class="review-ts-input"
+              data-obis="${meta.code}"
+              value="${escapeHtml(dr.capturedAt || "")}"
+              aria-label="Ngày giờ chụp ${meta.code}"
             />
           </td>
           <td><span class="badge ${badgeCls}">${escapeHtml(dr.statusText)}</span></td>
@@ -937,6 +1041,17 @@
         el.reviewStatusBadge.className = "badge badge-warn";
         el.reviewStatusBadge.textContent = "⏳ Chờ kỹ sư xác nhận";
         renderHumanReviewCrossCheck();
+      });
+    });
+
+    document.querySelectorAll(".review-ts-input").forEach((inp) => {
+      inp.addEventListener("change", (e) => {
+        const code = e.target.dataset.obis;
+        reviewState.drafts[code].capturedAt = e.target.value;
+        reviewState.confirmed = false;
+        el.humanReviewSection.classList.remove("confirmed");
+        el.reviewStatusBadge.className = "badge badge-warn";
+        el.reviewStatusBadge.textContent = "⏳ Chờ kỹ sư xác nhận";
       });
     });
 
@@ -1021,7 +1136,7 @@
                 data-obis="${meta.code}"
                 data-field="newVal"
                 value="${escapeHtml(r.newVal)}"
-                placeholder="VD: 8361.81"
+                placeholder="VD: 836181"
               />
             </div>
 
@@ -1035,7 +1150,7 @@
                 data-obis="${meta.code}"
                 data-field="oldVal"
                 value="${escapeHtml(r.oldVal)}"
-                placeholder="VD: 7980.10"
+                placeholder="VD: 835800"
               />
             </div>
 
@@ -1050,6 +1165,19 @@
                 data-field="prevKwh"
                 value="${escapeHtml(r.prevKwh)}"
                 placeholder="VD: 480000"
+              />
+            </div>
+
+            <div class="mini-field full-span">
+              <label for="ts_${meta.code}">Ngày giờ chụp ảnh</label>
+              <input
+                type="datetime-local"
+                step="1"
+                id="ts_${meta.code}"
+                class="obis-input"
+                data-obis="${meta.code}"
+                data-field="capturedAt"
+                value="${escapeHtml(r.capturedAt || "")}"
               />
             </div>
           </div>
@@ -1411,17 +1539,24 @@
         ? metrics.alerts.map((a) => `- [CẢNH BÁO] ${a.title}`).join("\n")
         : "- Không có cảnh báo bất thường (Kiểm tra chéo ≤ 1%; biến động 1.8.0 và 1.8.2 trong ngưỡng ±10%).";
 
+    const dtLabel = formatDateTimeDisplay(state.recordDateTime);
+    const tsTag = (code) => {
+      const c = state.readings[code]?.capturedAt;
+      return c ? ` (${formatDateTimeDisplay(c)})` : "";
+    };
+
     return [
       `Kính gửi: Trưởng phòng Kỹ thuật`,
       `BÁO CÁO TIÊU THỤ ĐIỆN NHÀ MÁY BC – ${state.periodLabel || "Kỳ hiện tại"}`,
+      `Ngày giờ ghi nhận: ${dtLabel}`,
       `Công tơ tổng: Hữu Hồng HHM-38GT | No. 20407511 | Hệ số nhân (HSN): ${metrics.hsn}`,
       `Đối chiếu với: ${state.prevPeriodLabel || "Kỳ trước"}`,
       ``,
       `1. SẢN LƯỢNG TIÊU THỤ & BIẾN ĐỘNG:`,
-      `- Tổng điện năng (1.8.0): ${fmtKwh(r0.curKwh)} kWh | Kỳ trước: ${fmtKwh(r0.prevKwh)} kWh | Biến động: ${fmtPct(r0.deltaPct)}`,
-      `- Giờ bình thường (1.8.1): ${fmtKwh(r1.curKwh)} kWh | Kỳ trước: ${fmtKwh(r1.prevKwh)} kWh | Biến động: ${fmtPct(r1.deltaPct)}`,
-      `- Giờ cao điểm   (1.8.2): ${fmtKwh(r2.curKwh)} kWh | Kỳ trước: ${fmtKwh(r2.prevKwh)} kWh | Biến động: ${fmtPct(r2.deltaPct)}`,
-      `- Giờ thấp điểm  (1.8.3): ${fmtKwh(r3.curKwh)} kWh | Kỳ trước: ${fmtKwh(r3.prevKwh)} kWh | Biến động: ${fmtPct(r3.deltaPct)}`,
+      `- Tổng điện năng (1.8.0)${tsTag("1.8.0")}: ${fmtKwh(r0.curKwh)} kWh | Kỳ trước: ${fmtKwh(r0.prevKwh)} kWh | Biến động: ${fmtPct(r0.deltaPct)}`,
+      `- Giờ bình thường (1.8.1)${tsTag("1.8.1")}: ${fmtKwh(r1.curKwh)} kWh | Kỳ trước: ${fmtKwh(r1.prevKwh)} kWh | Biến động: ${fmtPct(r1.deltaPct)}`,
+      `- Giờ cao điểm   (1.8.2)${tsTag("1.8.2")}: ${fmtKwh(r2.curKwh)} kWh | Kỳ trước: ${fmtKwh(r2.prevKwh)} kWh | Biến động: ${fmtPct(r2.deltaPct)}`,
+      `- Giờ thấp điểm  (1.8.3)${tsTag("1.8.3")}: ${fmtKwh(r3.curKwh)} kWh | Kỳ trước: ${fmtKwh(r3.prevKwh)} kWh | Biến động: ${fmtPct(r3.deltaPct)}`,
       ``,
       `2. TỶ TRỌNG KHUNG GIỜ: ${shareLine}`,
       `3. KIỂM TRA CHÉO OBIS (T1+T2+T3 vs 1.8.0): ${ccStr}`,
@@ -1489,11 +1624,17 @@
     el.reportPreview.value = buildQuickReportText(metrics);
   }
 
-  function formatDateDisplay(isoDate) {
-    if (!isoDate) return new Date().toLocaleDateString("vi-VN");
-    const parts = String(isoDate).split("-");
-    if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
-    return isoDate;
+  function formatDateTimeDisplay(isoStr) {
+    if (!isoStr) return new Date().toLocaleString("vi-VN");
+    const m = String(isoStr).match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?/);
+    if (m) {
+      const [, yyyy, mm, dd, hh, min, sec] = m;
+      if (hh !== undefined) {
+        return `${dd}/${mm}/${yyyy} ${hh}:${min}:${sec || "00"}`;
+      }
+      return `${dd}/${mm}/${yyyy}`;
+    }
+    return isoStr;
   }
 
   function csvCell(val) {
@@ -1506,9 +1647,9 @@
 
   function exportCsvReport() {
     const metrics = computeDashboardMetrics();
-    const dateLabel = formatDateDisplay(state.recordDate);
+    const defaultDtLabel = formatDateTimeDisplay(state.recordDateTime);
     const headers = [
-      "Ngày ghi nhận",
+      "Ngày giờ ghi nhận",
       "Mã OBIS",
       "Tên khung giờ",
       "Chỉ số cũ",
@@ -1522,6 +1663,9 @@
 
     const rowsCsv = OBIS_META.map((meta) => {
       const r = metrics.rows[meta.code];
+      const rowCaptured = state.readings[meta.code]?.capturedAt;
+      const dtLabel = rowCaptured ? formatDateTimeDisplay(rowCaptured) : defaultDtLabel;
+
       let alertLabel = "Chưa đủ dữ liệu";
       if (r.negativeReading) {
         alertLabel = "Lỗi chỉ số âm";
@@ -1533,15 +1677,16 @@
         alertLabel = "Bình thường";
       }
 
+      const fmtCsvVal = (v) => (v === null ? "" : Number.isInteger(v) ? String(v) : v.toFixed(2));
       return [
-        dateLabel,
+        dtLabel,
         meta.code,
         meta.csvName,
-        r.oldVal !== null ? r.oldVal.toFixed(2) : "",
-        r.newVal !== null ? r.newVal.toFixed(2) : "",
+        fmtCsvVal(r.oldVal),
+        fmtCsvVal(r.newVal),
         metrics.hsn,
-        r.curKwh !== null ? r.curKwh.toFixed(2) : "",
-        r.prevKwh !== null ? r.prevKwh.toFixed(2) : "",
+        fmtCsvVal(r.curKwh),
+        fmtCsvVal(r.prevKwh),
         r.deltaPct !== null ? `${r.deltaPct.toFixed(2)}%` : "",
         alertLabel,
       ]
@@ -1553,7 +1698,7 @@
     const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
 
-    const safeDate = (state.recordDate || new Date().toISOString().slice(0, 10)).replace(/[^0-9-]/g, "");
+    const safeDate = (state.recordDateTime || new Date().toISOString().slice(0, 10)).slice(0, 10).replace(/[^0-9-]/g, "");
     const a = document.createElement("a");
     a.href = url;
     a.download = `Bao_cao_dien_Nha_may_BC_HHM38GT_${safeDate}.csv`;
@@ -1561,11 +1706,11 @@
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast("📊 Đã xuất file Excel/CSV chuẩn UTF-8!");
+    showToast("📊 Đã xuất file Excel/CSV kèm ngày giờ chuẩn UTF-8!");
   }
 
   function renderAll() {
-    el.recordDate.value = state.recordDate || "2026-12-14";
+    el.recordDateTime.value = state.recordDateTime || "2026-12-14T22:42:12";
     el.periodLabel.value = state.periodLabel;
     el.prevPeriodLabel.value = state.prevPeriodLabel;
     el.hsnInput.value = state.hsn;
@@ -1578,8 +1723,8 @@
 
   // --- Event Bindings ---
   function initEvents() {
-    el.recordDate.addEventListener("change", () => {
-      state.recordDate = el.recordDate.value;
+    el.recordDateTime.addEventListener("change", () => {
+      state.recordDateTime = el.recordDateTime.value;
       saveState();
       renderCalculatedViews();
     });
@@ -1669,12 +1814,14 @@
         photoMeta[meta.code] = {
           previewUrl: "",
           originalUrl: "",
+          tsPreviewUrl: "",
           statusText: "Dữ liệu mẫu 14/12/2026",
           statusType: "verified",
           fileName: "",
         };
         reviewState.drafts[meta.code] = {
           val: state.readings[meta.code].newVal,
+          capturedAt: state.readings[meta.code].capturedAt,
           statusText: "Dữ liệu mẫu 14/12/2026",
           statusType: "verified",
         };
@@ -1690,6 +1837,9 @@
       for (const meta of OBIS_META) {
         if (!reviewState.drafts[meta.code].val) {
           reviewState.drafts[meta.code].val = state.readings[meta.code].newVal || "";
+        }
+        if (!reviewState.drafts[meta.code].capturedAt) {
+          reviewState.drafts[meta.code].capturedAt = state.readings[meta.code].capturedAt || state.recordDateTime || "";
         }
         if (reviewState.drafts[meta.code].statusText === "Chưa trích xuất" && state.readings[meta.code].newVal) {
           reviewState.drafts[meta.code].statusText = "Từ chỉ số hiện có";
@@ -1712,12 +1862,19 @@
           state.readings[meta.code].newVal = cleanVal;
           reviewState.drafts[meta.code].val = cleanVal;
         }
+        if (reviewState.drafts[meta.code].capturedAt) {
+          state.readings[meta.code].capturedAt = reviewState.drafts[meta.code].capturedAt;
+        }
         if (photoMeta[meta.code].previewUrl || cleanVal !== "") {
           photoMeta[meta.code].statusText = "Đã xác nhận (Human Review)";
           photoMeta[meta.code].statusType = "verified";
           reviewState.drafts[meta.code].statusText = "Đã xác nhận";
           reviewState.drafts[meta.code].statusType = "verified";
         }
+      }
+      const primaryTs = state.readings["1.8.0"].capturedAt || state.readings["1.8.1"].capturedAt;
+      if (primaryTs) {
+        state.recordDateTime = primaryTs;
       }
       reviewState.confirmed = true;
       reviewState.confirmedAt = new Date().toLocaleTimeString("vi-VN", {
@@ -1727,7 +1884,7 @@
       });
       saveState();
       renderAll();
-      showToast("✅ Đã xác nhận chỉ số & cập nhật bảng tính, biểu đồ, cảnh báo!");
+      showToast("✅ Đã xác nhận chỉ số & ngày giờ, cập nhật toàn bộ báo cáo!");
     });
 
     el.btnCancelReview.addEventListener("click", () => {
@@ -1736,6 +1893,7 @@
       for (const meta of OBIS_META) {
         reviewState.drafts[meta.code] = {
           val: state.readings[meta.code].newVal || "",
+          capturedAt: state.readings[meta.code].capturedAt || "",
           statusText: "Chưa trích xuất",
           statusType: "neutral",
         };
@@ -1773,8 +1931,8 @@
     el.btnResetAll.addEventListener("click", () => {
       state = createEmptyState();
       for (const meta of OBIS_META) {
-        photoMeta[meta.code] = { previewUrl: "", originalUrl: "", statusText: "Chưa tải ảnh", statusType: "neutral", fileName: "" };
-        reviewState.drafts[meta.code] = { val: "", statusText: "Chưa trích xuất", statusType: "neutral" };
+        photoMeta[meta.code] = { previewUrl: "", originalUrl: "", tsPreviewUrl: "", statusText: "Chưa tải ảnh", statusType: "neutral", fileName: "" };
+        reviewState.drafts[meta.code] = { val: "", capturedAt: "", statusText: "Chưa trích xuất", statusType: "neutral" };
       }
       reviewState.isOpen = false;
       reviewState.confirmed = false;
